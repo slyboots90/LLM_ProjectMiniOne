@@ -1,0 +1,23 @@
+# Środowisko wirtualne i cache Pythona
+venv/
+__pycache__/
+*.py[cod]
+
+# Ciężkie wagi modeli i pliki GGUF (limit GitHub to 100 MB)
+models/*
+!models/.gitkeep
+*.gguf
+*.safetensors
+*.bin
+
+# Katalogi tymczasowe z checkpointami treningu
+wyniki_tmp/
+wyniki_sft_tmp/
+
+# Wygenerowane duże zbiory danych (użytkownik generuje je skryptami)
+daneDoNauki/**/*.txt
+daneDoNauki/**/*.jsonl
+!daneDoNauki/**/Readme.txt
+
+# Zewnętrzne repozytorium narzędziowe
+llama.cpp/

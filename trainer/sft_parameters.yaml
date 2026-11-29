@@ -1,0 +1,61 @@
+# ==============================================================================
+# Konfiguracja Etapu 2: Douczanie czatowe SFT (ProjectMiniOne)
+# Ścieżki są liczone względem głównego katalogu projektu (ProjectMiniOne/).
+# ==============================================================================
+
+paths:
+  # Ścieżka do wytrenowanego modelu bazowego z Etapu 1.
+  base_model_dir: "models/model3"
+
+  # Ścieżka do wygenerowanego pliku .jsonl z 10 275 parami rozmów.
+  data_file: "daneDoNauki/SupervisedFineTuning/chatSFTmodel3/chat_pl.jsonl"
+
+  # Katalog wyjściowy w folderze models/, gdzie zapisze się gotowy model czatowy.
+  output_dir: "models/model3-chat"
+
+  # Katalog tymczasowy na checkpointy w trakcie douczania.
+  output_tmp_dir: "wyniki_sft_tmp"
+
+format:
+  # Znacznik otwierający wypowiedź użytkownika (musi zgadzać się z Modelfile-chat).
+  user_prefix: "<|user|>\n"
+
+  # Znacznik kończący wypowiedź (musi zgadzać się z eos_token modelu, czyli </s>).
+  eos_token: "</s>"
+
+  # Znacznik otwierający odpowiedź asystenta (musi zgadzać się z Modelfile-chat).
+  assistant_prefix: "\n<|assistant|>\n"
+
+training:
+  # Liczba pełnych przejść przez zbiór dialogów (optymalnie 2–4 epoki).
+  epochs: 3
+
+  # Liczba przykładów przetwarzanych jednocześnie w jednym kroku.
+  batch_size: 8
+
+  # Przez ile kroków sumować gradienty przed aktualizacją wag (efektywny batch = 8 * 4 = 32).
+  gradient_accumulation_steps: 4
+
+  # Współczynnik uczenia dla SFT (5–10x mniejszy niż w Etapie 1, aby nie zniszczyć wiedzy bazowej).
+  learning_rate: 0.00005  # 5e-5
+
+  # Odsetek początkowych kroków (0.05 = 5%), przez które learning_rate łagodnie rośnie od 0.
+  warmup_ratio: 0.05
+
+  # Regularyzacja L2 zapobiegająca przeuczeniu na małym zbiorze rozmów.
+  weight_decay: 0.01
+
+  # Co ile kroków wypisywać w konsoli aktualny błąd (loss) oraz postęp.
+  logging_steps: 25
+
+  # Kiedy zapisywać punkty kontrolne w trakcie nauki: "no", "steps" lub "epoch".
+  save_strategy: "epoch"
+
+  # Co ile kroków zapisać checkpoint (używane tylko gdy save_strategy = "steps").
+  save_steps: 250
+
+  # Maksymalna liczba przechowywanych checkpointów na dysku.
+  save_total_limit: 2
+
+  # Wymuszenie obliczeń na procesorze CPU (true) lub próba użycia GPU (false).
+  use_cpu: true

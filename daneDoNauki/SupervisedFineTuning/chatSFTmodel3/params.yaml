@@ -1,0 +1,42 @@
+# ==============================================================================
+# Konfiguracja generatora polskich dialogów do Etapu 2 — SFT (ProjectMiniOne)
+# ==============================================================================
+
+output:
+  # Nazwa pliku wynikowego .jsonl zapisywanego w tym samym katalogu co skrypt.
+  filename: "chat_pl.jsonl"
+
+  # Maksymalna liczba par (pytanie -> odpowiedź) pobranych z zewnętrznych zbiorów Hugging Face.
+  # Wskazówka: 8000–15000 przykładów daje bardzo dobrą jakość i doucza model 20M w ~1.5–2.5h na CPU.
+  max_samples: 10000
+
+  # Ile razy powielić bazowe powitania i pytania o tożsamość modelu (CORE_DIALOGS),
+  # aby model na 100% nauczył się na nie poprawnie odpowiadać.
+  core_dialogs_repeat: 25
+
+  # Ziarno losowości używane przy tasowaniu kolejności dialogów.
+  random_seed: 42
+
+filtering:
+  # Minimalna długość pytania w znakach.
+  min_question_chars: 2
+
+  # Minimalna długość odpowiedzi w znakach.
+  min_answer_chars: 2
+
+  # Maksymalna łączna długość (pytanie + odpowiedź) w znakach.
+  # Reguła: Musi mieścić się w oknie kontekstu modelu (dla 256 tokenów optymalnie 600–750 znaków,
+  # aby odpowiedzi nie były ucinane w połowie zdania).
+  max_total_chars: 700
+
+# Lista zbiorów z Hugging Face zawierających polskie pary instrukcja -> odpowiedź.
+sources:
+  - name: "s3nh/alpaca-dolly-instruction-only-polish"
+    question_col: "instruction"
+    input_col: "input"
+    answer_col: "output"
+
+  - name: "Lajonbot/alpaca-dolly-chrisociepa-instruction-only-polish"
+    question_col: "instruction"
+    input_col: "input"
+    answer_col: "output"

@@ -1,0 +1,116 @@
+# ==============================================================================
+# Konfiguracja treningu modelu ProjectMiniOne (LlamaForCausalLM od zera)
+#
+# Legenda modyfikacji:
+#   [STAŁA]      - Nie zmieniać; wymagane przez konwerter GGUF (llama.cpp) i Ollamę.
+#   [ZALEŻNA]    - Można zmieniać, ale pod warunkiem zachowania opisanych reguł.
+#   [EDYTOWALNA] - Można swobodnie zmieniać do eksperymentów i strojenia treningu.
+#
+# Jak wyliczana jest liczba parametrów modelu (łącznie 16 913 280 dla poniższych ustawień):
+#   1. Słownik wejściowy (embed_tokens): vocab_size * hidden_size                 = 3 145 728
+#   2. Głowica wyjściowa (lm_head):      vocab_size * hidden_size                 = 3 145 728
+#   3. Pojedyncza warstwa transformera:
+#      - Uwaga (Q, K, V, O):             4 * (hidden_size * hidden_size)          =   589 824
+#      - Feed-Forward (gate, up, down):  3 * (hidden_size * intermediate_size)    = 1 179 648
+#      - Normalizacja (RMSNorm):         2 * hidden_size                          =       768
+#      Razem 6 warstw:                   6 * 1 770 240                            = 10 621 440
+#   4. Końcowa normalizacja (norm):      hidden_size                              =       384
+#   SUMA CAŁKOWITA: 3 145 728 + 3 145 728 + 10 621 440 + 384
+# ==============================================================================
+
+tokenizer:
+  # [ZALEŻNA] Liczba unikalnych tokenów (słów i podsłów) w słowniku modelu.
+  # Reguła: Musi odpowiadać skali danych. Dla małych plików testowych (< 100 KB) ustaw 1024,
+  # dla większych zbiorów (np. kilka MB książek) ustaw 8192 lub 16384. Jeśli plik tekstowy
+  # jest za mały, BPE wygeneruje mniej tokenów niż podano i spowoduje błąd wymiarów w sieci.
+  vocab_size: 8192
+
+  # [STAŁA] Token zastępujący nieznane znaki, które nie zmieściły się w słowniku.
+  unk_token: "<unk>"
+
+  # [STAŁA] Token początku sekwencji (Beginning Of Sequence) - powiązany z llama.cpp.
+  bos_token: "<s>"
+
+  # [STAŁA] Token końca sekwencji (End Of Sequence) - powiązany z llama.cpp i Modelfile.
+  eos_token: "</s>"
+
+  # [STAŁA] Token wypełniający krótsze teksty do równej długości (padding).
+  pad_token: "<pad>"
+
+model:
+  # [ZALEŻNA] Wymiar wektora reprezentującego pojedynczy token wewnątrz sieci (szerokość modelu).
+  # Reguła: Musi dzielić się bez reszty przez 'num_attention_heads', a wynik tego dzielenia
+  # (wymiar pojedynczej głowicy) musi być liczbą parzystą (najlepiej wielokrotnością 32 lub 64,
+  # np. 128/4=32, 384/6=64, 512/8=64). W przeciwnym razie kodowanie pozycji RoPE zgłosi błąd.
+  hidden_size: 384
+
+  # [EDYTOWALNA] Rozmiar warstwy ukrytej w bloku Feed-Forward (MLP) każdego bloku transformera.
+  # Wskazówka: Zazwyczaj ustawia się od 2.5x do 4x wartości 'hidden_size' (np. 1024 lub 1536).
+  intermediate_size: 1024
+
+  # [EDYTOWALNA] Liczba warstw transformera ułożonych jedna na drugiej (głębokość modelu).
+  # Wskazówka: Więcej warstw (np. 6-8) poprawia składnię, ale liniowo wydłuża czas treningu.
+  #num_hidden_layers: 6
+  num_hidden_layers: 8
+
+  # [ZALEŻNA] Liczba głowic w mechanizmie uwagi (Self-Attention).
+  # Reguła: Musi być dzielnikiem 'hidden_size' dającym parzysty wynik (patrz opis 'hidden_size').
+  num_attention_heads: 6
+
+  # [ZALEŻNA] Maksymalna długość kontekstu (w tokenach), jaką model obsługuje naraz.
+  # Reguła: Musi być większa lub równa wartości 'block_size' w sekcji 'dataset'.
+  max_position_embeddings: 256
+
+dataset:
+  # [ZALEŻNA] Długość pojedynczego bloku tekstu (w tokenach), na którym uczy się model.
+  # Reguła 1: Nie może przekraczać 'max_position_embeddings' (najlepiej, gdy są równe).
+  # Reguła 2: Cały plik treningowy po tokenizacji musi mieć więcej tokenów niż 'block_size',
+  # w przeciwnym razie skrypt odrzuci niepełny blok i zbiór treningowy będzie pusty.
+  block_size: 256
+
+  # [EDYTOWALNA] Liczba wątków procesora (CPU) używanych równolegle do przygotowania danych.
+  # Wskazówka: Ustaw zgodnie z liczbą rdzeni/wątków swojego procesora (np. 4 lub 8).
+  preprocessing_workers: 4
+
+training:
+  # [EDYTOWALNA] Katalog tymczasowy na checkpointy i logi w trakcie trwania treningu.
+  output_tmp_dir: "./wyniki_tmp"
+
+  # [EDYTOWALNA] Liczba pełnych przejść modelu przez cały zbiór danych treningowych.
+  epochs: 5
+
+  # [EDYTOWALNA] Liczba bloków tekstu przetwarzanych jednocześnie w jednym kroku.
+  # Wskazówka: Zwiększ (np. 16), jeśli masz dużo wolnego RAM-u; zmniejsz (np. 4), gdy brakuje pamięci.
+  batch_size: 8
+
+  # [EDYTOWALNA] Przez ile kroków sumować gradienty przed aktualizacją wag modelu.
+  # Wskazówka: Pozwala uzyskać duży efektywny batch (batch_size * 4 = 32) bez zwiększania zużycia RAM.
+  gradient_accumulation_steps: 4
+
+  # [EDYTOWALNA] Współczynnik uczenia (wielkość kroku aktualizacji wag).
+  # Wskazówka: Dla małych modeli (hidden_size=128) działa 0.001 (1e-3), dla większych (384+)
+  # bezpieczniejsze jest 0.0005 (5e-4) lub 0.0003 (3e-4), aby sieć nie straciła stabilności.
+  learning_rate: 0.0005
+
+  # [EDYTOWALNA] Odsetek początkowych kroków (np. 0.05 = 5%), przez które learning_rate rośnie od 0.
+  # Wskazówka: Chroni losowe wagi przed gwałtownym rozregulowaniem na starcie nauki.
+  warmup_ratio: 0.05
+
+  # [EDYTOWALNA] Regularyzacja L2 – delikatnie tłumi zbyt duże wagi, ograniczając przeuczenie.
+  weight_decay: 0.01
+
+  # [EDYTOWALNA] Co ile kroków wyświetlać w konsoli aktualny błąd (loss) oraz postęp treningu.
+  logging_steps: 50
+
+  # [EDYTOWALNA] Kiedy zapisywać punkty kontrolne w trakcie nauki: "no", "steps" lub "epoch".
+  save_strategy: "steps"
+
+  # [ZALEŻNA] Co ile kroków zapisać checkpoint.
+  # Reguła: Działa tylko wtedy, gdy 'save_strategy' jest ustawione na "steps".
+  save_steps: 500
+
+  # [EDYTOWALNA] Maksymalna liczba trzymanych checkpointów w katalogu tymczasowym (starsze są usuwane).
+  save_total_limit: 2
+
+  # [EDYTOWALNA] Wymuszenie treningu na CPU (true) lub próba użycia GPU (false).
+  use_cpu: true

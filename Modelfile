@@ -1,0 +1,31 @@
+# ==============================================================================
+# Modelfile — Konfiguracja importu i generowania tekstu dla Ollamy
+# ==============================================================================
+
+# Ścieżka do przekonwertowanego pliku wag modelu w formacie GGUF.
+# Zmień nazwę pliku (np. na ./model2.gguf), jeśli importujesz nowszą wersję modelu.
+FROM ./model3.gguf
+
+# Wymusza wysyłanie do modelu surowego tekstu bez ukrytych znaczników czatu
+# (np. [INST] czy <|user|>). Kluczowe dla modeli bazowych po Etapie 1.
+TEMPLATE "{{ .Prompt }}"
+
+# Określa losowość i „kreatywność” doboru kolejnych słów.
+# Niższa wartość (np. 0.3) = bardziej przewidywalne i bezpieczne zdania.
+# Wyższa wartość (np. 0.9) = większa różnorodność, ale większe ryzyko błędów.
+PARAMETER temperature 0.7
+
+# Nucleus Sampling (próbkowanie jądrowe) — model wybiera kolejne słowo tylko z grupy
+# najbardziej prawdopodobnych tokenów, których łączne prawdopodobieństwo wynosi 90% (0.9).
+# Odcina zupełnie losowe i mało prawdopodobne słowa ze słownika.
+PARAMETER top_p 0.9
+
+# Kara za powtarzanie słów, które już wystąpiły w wygenerowanym tekście.
+# Zapobiega zapętlaniu się małych modeli (np. powtarzaniu w kółko tej samej frazy).
+# Zakres praktyczny: 1.05 (łagodna kara) do 1.25 (silna blokada powtórzeń).
+PARAMETER repeat_penalty 1.1
+
+# Token stopu (musi odpowiadać 'eos_token' z pliku parameters.yaml).
+# Gdy model wygeneruje ten znacznik, Ollama natychmiast kończy odpowiedź.
+PARAMETER stop "</s>"
+

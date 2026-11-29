@@ -1,0 +1,133 @@
+cat << 'EOF' > ~/instrukcja_llm.md
+# Trening własnego modelu LLM od zera (Fedora + Ollama)
+
+## Krok 1: Przygotowanie folderu i środowiska Pythona
+mkdir ~/moj-llm && cd ~/moj-llm
+python3 -m venv venv
+source venv/bin/activate
+
+## Krok 2: Instalacja bibliotek i pobranie konwertera
+pip install --upgrade pip
+pip install torch --index-url https://pytorch.org
+pip install transformers tokenizers datasets accelerate gguf protobuf sentencepiece
+python3 -c "import urllib.request; urllib.request.urlretrieve('https://raw.githubusercontent.' + 'com/ggml-org/llama.cpp/master/convert_hf_to_gguf.py', 'convert_hf_to_gguf.py')"
+
+## Krok 3: Przygotowanie przykładowych danych treningowych
+cat << 'TXT' > dane.txt
+Dawno temu za siedmioma górami i siedmioma lasami żył mądry programista, który budował własne sieci neuronowe na systemie Fedora Linux. Każdego dnia uczył swój komputer rozumieć ludzką mowę, słowo po słowie, zdanie po zdaniu. Sztuczna inteligencja nie jest magią, lecz matematyką, macierzami i cierpliwym trenowaniem wag na dużych zbiorach tekstów.
+Gdy sieć neuronowa zaczyna naukę, jej wagi są całkowicie losowe. Na początku generuje tylko przypadkowe znaki i sylaby. Po wielu powtórzeniach zaczyna dostrzegać wzorce, uczy się polskiej gramatyki, odmiany przez przypadki oraz sensu całych akapitów.
+TXT
+
+for i in {1..200}; do cat dane.txt >> dane_trening.txt; done
+
+## Krok 4: Utworzenie sparametryzowanego skryptu trenuj.py
+cat << 'PY' > trenuj.py
+import argparse
+import os
+import torch
+from tokenizers import Tokenizer, models, trainers, pre_tokenizers, decoders
+from transformers import (
+    PreTrainedTokenizerFast,
+    LlamaConfig,
+    LlamaForCausalLM,
+    Trainer,
+    TrainingArguments,
+    DataCollatorForLanguageModeling,
+)
+from datasets import load_dataset
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Trening miniaturowego modelu Llama od zera."
+    )
+    parser.add_argument("-i", "--input", required=True, help="Plik tekstowy z danymi treningowymi")
+    parser.add_argument("-o", "--output", required=True, help="Katalog wyjściowy modelu")
+    parser.add_argument("--epochs", type=int, default=15, help="Liczba epok (domyślnie: 15)")
+    args = parser.parse_args()
+
+    if not os.path.isfile(args.input):
+        raise FileNotFoundError(f"Nie znaleziono pliku treningowego: {args.input}")
+
+    os.makedirs(args.output, exist_ok=True)
+
+    print(f"1/4 Tworzenie tokenizera na podstawie: {args.input}...")
+    raw_tokenizer = Tokenizer(models.BPE(unk_token="<unk>"))
+    raw_tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    raw_tokenizer.decoder = decoders.ByteLevel()
+
+    trainer_tok = trainers.BpeTrainer(
+        vocab_size=1024,
+        special_tokens=["<unk>", "<s>", "</s>", "<pad>"]
+    )
+    raw_tokenizer.train([args.input], trainer_tok)
+
+    tokenizer = PreTrainedTokenizerFast(
+        tokenizer_object=raw_tokenizer,
+        unk_token="<unk>",
+        bos_token="<s>",
+        eos_token="</s>",
+        pad_token="<pad>"
+    )
+    tokenizer.save_pretrained(args.output)
+
+    print("2/4 Budowanie sieci neuronowej Llama...")
+    config = LlamaConfig(
+        vocab_size=1024,
+        hidden_size=128,
+        intermediate_size=256,
+        num_hidden_layers=4,
+        num_attention_heads=4,
+        max_position_embeddings=256,
+        bos_token_id=1,
+        eos_token_id=2,
+        pad_token_id=3,
+    )
+    model = LlamaForCausalLM(config)
+    print(f"Liczba parametrów modelu: {model.num_parameters():,}")
+
+    dataset = load_dataset("text", data_files={"train": args.input})
+
+    def tokenize_fn(examples):
+        return tokenizer(examples["text"], truncation=True, max_length=128)
+
+    tokenized_ds = dataset.map(tokenize_fn, batched=True, remove_columns=["text"])
+    data_collator = DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=False)
+
+    print("3/4 Rozpoczynam trening...")
+    training_args = TrainingArguments(
+        output_dir="./wyniki_tmp",
+        num_train_epochs=args.epochs,
+        per_device_train_batch_size=8,
+        learning_rate=1e-3,
+        logging_steps=20,
+        save_strategy="no",
+        use_cpu=True
+    )
+
+    trainer = Trainer(
+        model=model,
+        args=training_args,
+        train_dataset=tokenized_ds["train"],
+        data_collator=data_collator,
+    )
+    trainer.train()
+
+    print(f"4/4 Zapisywanie wytrenowanego modelu do: {args.output}...")
+    model.save_pretrained(args.output)
+    print(f"Gotowe! Model zapisany w {args.output}")
+
+
+if __name__ == "__main__":
+    main()
+PY
+
+## Krok 5: Uruchomienie treningu, konwersja do GGUF i import do Ollamy
+python3 trenuj.py -i dane_trening.txt -o ./gotowy-model
+python3 convert_hf_to_gguf.py ./gotowy-model --outfile moj-model.gguf --outtype f16
+echo "FROM ./moj-model.gguf" > Modelfile
+ollama create moj-model-od-zera -f Modelfile
+
+## Krok 6: Test modelu
+ollama run moj-model-od-zera "Dawno temu za siedmioma"
+EOF

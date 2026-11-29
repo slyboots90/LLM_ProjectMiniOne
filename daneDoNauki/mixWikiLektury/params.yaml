@@ -1,0 +1,61 @@
+# ==============================================================================
+# Konfiguracja pobierania i przygotowania korpusu danych (ProjectMiniOne)
+# ==============================================================================
+
+output:
+  # Nazwa pliku wynikowego zapisywanego w katalogu ze skryptem (DaneDoNauki/).
+  filename: "korpus_pl.txt"
+
+  # Docelowy łączny rozmiar pobranego tekstu w megabajtach (MB).
+  # Wskazówka: 25-35 MB to optymalna wielkość na ~24h treningu modelu 16.9M na CPU.
+  #total_size_mb: 30.0
+  total_size_mb: 60.0
+
+  # Proporcja udziału tekstów z Wolnych Lektur względem Wikipedii (od 0.0 do 1.0).
+  # Przykłady:
+  #   0.5 = 50% Wolne Lektury + 50% Wikipedia (zalecany miks stylu i wiedzy)
+  #   1.0 = 100% Wolne Lektury (wyłącznie literatura piękna)
+  #   0.0 = 100% Wikipedia (wyłącznie styl encyklopedyczny)
+  wolne_lektury_ratio: 0.5
+
+  # Ziarno losowości (seed) używane przy tasowaniu fragmentów tekstu.
+  # Stała liczba gwarantuje powtarzalny układ danych przy ponownym uruchomieniu.
+  random_seed: 42
+
+wolne_lektury:
+  # Adres głównego API z listą książek.
+  api_url: "https://wolnelektury.pl"
+
+  # Rodzaj literacki pobieranych utworów ("Epika", "Liryka", "Dramat" lub "all").
+  # "Epika" daje ciągłą prozę (powieści, opowiadania), najlepszą do nauki zdań.
+  book_kind: "Epika"
+
+  # Minimalna długość oczyszczonego tekstu książki w znakach, aby została dodana.
+  min_book_chars: 2000
+
+  # Na ile linii dzielić książkę podczas mieszania z artykułami z Wikipedii.
+  # Większa wartość (np. 15-25) zachowuje dłuższe wątki fabularne w jednym bloku.
+  chunk_lines: 15
+
+  # Odstęp czasu (w sekundach) między kolejnymi zapytaniami do API (ochrona przed blokadą).
+  request_delay_sec: 0.2
+
+wikipedia:
+  # Nazwa zbioru w Hugging Face Datasets.
+  dataset_name: "wikimedia/wikipedia"
+
+  # Konfiguracja językowa i wersja zrzutu (20231101.pl = polska Wikipedia).
+  dataset_config: "20231101.pl"
+
+  # Minimalna długość surowego artykułu w znakach (odrzuca krótkie hasła-zalążki).
+  min_article_chars: 800
+
+  # Co ile pobranych artykułów wyświetlać postęp w konsoli.
+  log_every_articles: 500
+
+cleaning:
+  # Minimalna długość pojedynczej linii tekstu w znakach (usuwa puste linie i pojedyncze znaki).
+  min_line_length: 3
+
+  # Czy usuwać przypisy w nawiasach kwadratowych, np., [przypis red.] (true / false).
+  remove_bracket_notes: true
