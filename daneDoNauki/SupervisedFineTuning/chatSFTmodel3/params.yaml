@@ -4,15 +4,15 @@
 
 output:
   # Nazwa pliku wynikowego .jsonl zapisywanego w tym samym katalogu co skrypt.
-  filename: "chat_pl.jsonl"
+  filename: "chat_pl_512.jsonl"
 
   # Maksymalna liczba par (pytanie -> odpowiedź) pobranych z zewnętrznych zbiorów Hugging Face.
   # Wskazówka: 8000–15000 przykładów daje bardzo dobrą jakość i doucza model 20M w ~1.5–2.5h na CPU.
-  max_samples: 10000
+  max_samples: 30000
 
   # Ile razy powielić bazowe powitania i pytania o tożsamość modelu (CORE_DIALOGS),
   # aby model na 100% nauczył się na nie poprawnie odpowiadać.
-  core_dialogs_repeat: 25
+  core_dialogs_repeat: 10
 
   # Ziarno losowości używane przy tasowaniu kolejności dialogów.
   random_seed: 42
@@ -22,12 +22,12 @@ filtering:
   min_question_chars: 2
 
   # Minimalna długość odpowiedzi w znakach.
-  min_answer_chars: 2
+  min_answer_chars: 10
 
   # Maksymalna łączna długość (pytanie + odpowiedź) w znakach.
   # Reguła: Musi mieścić się w oknie kontekstu modelu (dla 256 tokenów optymalnie 600–750 znaków,
   # aby odpowiedzi nie były ucinane w połowie zdania).
-  max_total_chars: 700
+  max_total_chars: 1400
 
 # Lista zbiorów z Hugging Face zawierających polskie pary instrukcja -> odpowiedź.
 sources:
@@ -40,3 +40,9 @@ sources:
     question_col: "instruction"
     input_col: "input"
     answer_col: "output"
+
+  - name: "CohereForAI/aya_dataset"
+    question_col: "inputs"
+    answer_col: "targets"
+    lang_col: "language"
+    lang_val: "Polish"

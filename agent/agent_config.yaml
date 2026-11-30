@@ -1,0 +1,66 @@
+# ==============================================================================
+# Konfiguracja Autonomicznego Agenta Ciągłego Uczenia (ProjectMiniOne)
+# Harmonogram: 4 cykle na dobę, maksymalnie 2.0h na każdy cykl.
+# ==============================================================================
+
+paths:
+  # Model bazowy używany wyłącznie przy PIERWSZYM starcie agenta.
+  initial_model_dir: "models/model3-chat-v2"
+
+  # Katalog roboczego modelu rozwijanego przez agenta.
+  active_model_dir: "models/model3-chat-auto"
+
+  # Katalog kopii zapasowej (ostatni sprawdzony, działający model).
+  backup_model_dir: "models/model3-chat-auto-backup"
+
+  # Ścieżka do pliku GGUF oraz nazwa modelu w Ollamie.
+  gguf_output_path: "models/model3-chat-auto.gguf"
+  ollama_model_name: "model3-chat-auto"
+  modelfile_path: "Modelfile-chat-auto"
+
+  # Skrypt konwertujący z llama.cpp
+  llama_cpp_converter: "llama.cpp/convert_hf_to_gguf.py"
+
+  # Archiwum historycznych dialogów do Experience Replay (ochrona przed zapominaniem).
+  replay_sft_file: "daneDoNauki/SupervisedFineTuning/chatSFTmodel3/chat_pl_512.jsonl"
+
+schedule_and_limits:
+  # Maksymalny czas pojedynczego cyklu w godzinach (4 cykle na dobę -> maks. 2.0h na cykl).
+  max_cycle_hours: 2.0
+
+  # Zapas czasu (w minutach) zarezerwowany na test jakości, konwersję GGUF i import do Ollamy.
+  safety_margin_minutes: 15
+
+data_per_cycle:
+  # Ile MB nowych tekstów (50% Wikipedia PL + 50% literatura) pobierać w jednym 2h cyklu.
+  new_knowledge_mb: 1.5
+
+  # Ile nowych unikalnych par rozmów (SFT) pobierać w jednym 2h cyklu.
+  new_sft_samples: 1200
+
+  # Odsetek starych przykładów (Experience Replay) mieszanych z nowymi danymi SFT (0.25 = 25%).
+  replay_ratio: 0.25
+
+  # Ile razy powtórzyć bazowe powitania i ograniczenia modelu w każdym cyklu.
+  core_dialogs_repeat: 10
+
+training:
+  # Niski współczynnik uczenia dla ciągłego douczania (zapobiega niszczeniu dotychczasowych wag).
+  knowledge_learning_rate: 0.00002   # 2e-5
+  sft_learning_rate: 0.00003         # 3e-5
+
+  batch_size: 8
+  gradient_accumulation_steps: 4
+  weight_decay: 0.01
+
+quality_gate:
+  # Minimalna długość poprawnej odpowiedzi testowej w znakach.
+  min_response_chars: 8
+
+  # Zestaw pytań kontrolnych przed aktualizacją w Ollamie.
+  benchmark_prompts:
+    - "Cześć, kim jesteś?"
+    - "Która godzina?"
+    - "Co to jest słońce?"
+    - "Dzień dobry"
+    - "Opowiedz krótkie zdanie o książkach."

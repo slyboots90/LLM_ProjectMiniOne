@@ -9,10 +9,12 @@
   - `OLLAMA_ORIGINS=*` (zezwolenie dla wtyczki Page Assist w Chrome)
 - Katalog główny projektu: `~/Projects/llms-workspace/ProjectMiniOne`
 - Środowisko Python: `source venv/bin/activate` (pakiety: `torch`, `transformers`, `tokenizers`, `datasets`, `pyyaml`)
+- **GitHub:** `slyboots90/LLM_ProjectMiniOne` (gałąź `main`, pliki środowiskowe i modele wykluczone przez `.gitignore`).
 
 ## 2. Aktualna struktura plików projektu
 ```text
 ProjectMiniOne/
+├── agent/                                   # Autonomiczny agent ciągłego uczenia (Continual Learning)
 ├── venv/                                    # Środowisko wirtualne Python
 ├── models/                                  # Wszystkie wytrenowane modele i pliki .gguf
 │   ├── model1/
@@ -53,6 +55,10 @@ ProjectMiniOne/
   - Wygenerowano **10 275 par rozmów** (`daneDoNauki/SupervisedFineTuning/chatSFTmodel3/chat_pl.jsonl`) ze zbiorów `s3nh/alpaca-dolly-instruction-only-polish`, `Lajonbot/alpaca-dolly-chrisociepa-instruction-only-polish` oraz powielonych (25x) bazowych powitań (`CORE_DIALOGS`).
   - Uruchomiono skrypt `trainer/sft_trainer.py` na `10 274` przykładach (3 epoki, `lr=5e-5`, maskowanie promptu użytkownika `labels=-100`, `output_dir="models/model3-chat"`).
 
+- **Autonomiczny Agent Ciągłego Uczenia (`agent/learning_agent.py`) [AKTYWNY W TLE]:**
+   - Usługa `systemd --user` uruchamiana 4 razy na dobę co 6 godzin (limit 2h, niski priorytet CPU).
+   - Pobiera nowe artykuły z Wikipedii/Wikiźródeł PL oraz dialogi SFT, stosuje *Experience Replay* (proporcja 75%/25%), weryfikuje jakość przez *Quality Gate* i publikuje `model3-chat-auto` w Ollamie.
+
 ## 4. Następne kroki do wykonania po zakończeniu douczania SFT
 1. **Konwersja `models/model3-chat` do formatu GGUF:**
    ```bash
@@ -66,3 +72,7 @@ ProjectMiniOne/
    ```
 3. **Test we wtyczce Page Assist (Chrome):**
    - Odświeżyć kartę Page Assist (`F5`), wybrać model `model3-chat:latest` i przetestować konwersację (w razie potrzeby dostroić `temperature`, `repeat_penalty` lub rozbudować zestaw `CORE_DIALOGS` w `chatGen.py`).
+
+
+1. **Monitoring agenta:** Analiza logów (`agent/agent.log`), historii `agent/agent_state.json` oraz testy w Ollamie (`model3-chat-auto`).
+2. **Przygotowanie `model4` (kontekst `512` tokenów):** Aktualizacja parametrów (`max_position_embeddings: 512`, `block_size: 512`), usunięcie tabel Wiki oraz filtrowanie powtarzalnych kalek językowych ze zbiorów SFT

@@ -21,35 +21,47 @@ def load_config(config_path: str) -> dict:
 
 
 def clean_text(text: str, clean_cfg: dict) -> str:
-    markers = [
+    # 1. Obcięcie stopek redakcyjnych Wolnych Lektur (partition zawsze zwraca krotkę 3 elementów)
+    markers = (
         "-----",
         "Ta lektura, podobnie jak tysiące innych",
         "Wszystkie zasoby Wolnych Lektur",
-    ]
+    )
     for marker in markers:
         if marker in text:
-            text = text.split(marker)
+            text, _, _ = text.partition(marker)
 
-    # Usuwanie bloków tabel Wiki {| ... |} oraz szablonów {{ ... }}
+    # 2. Usunięcie bloków tabel Wiki {| ... |} oraz szablonów {{ ... }}
     text = re.sub(r"\{\|[\s\S]*?\|\}", "", text)
     text = re.sub(r"\{\{[^}]*\}\}", "", text)
-    # Usuwanie tagów HTML (<ref>, <br>, <div> itp.)
+
+    # 3. Usunięcie znaczników HTML (<ref>, <br>, <div>, <span> itp.)
     text = re.sub(r"<[^>]+>", "", text)
 
+    # 4. Usunięcie przypisów w nawiasach kwadratowych, np. [przypis red.]
     if clean_cfg.get("remove_bracket_notes", True):
         text = re.sub(r"\[[^\]]{1,40}\]", "", text)
 
     min_len = int(clean_cfg.get("min_line_length", 3))
     cleaned_lines = []
-    for line in text.splitlines():
-        line = line.strip()
-        # Odrzucanie linii będących elementami tabel Wiki lub kodem
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+
+        # Odrzucanie linii zbyt krótkich
         if len(line) < min_len:
             continue
+
+        # Odrzucanie pozostałości tabel Wiki, list technicznych i kodów formatowania
         if line.startswith(("|", "!", "{", "}", "*", "#", ";", ":")):
             continue
-        if "class=" in line or "style=" in line or "rowspan=" in line or "colspan=" in line:
+
+        # Odrzucanie linii zawierających atrybuty HTML/CSS z tabel Wikipedii
+        if any(attr in line for attr in ("class=", "style=", "rowspan=", "colspan=", "align=")):
             continue
+
+        # Normalizacja wielokrotnych spacji wewnątrz linii
+        line = re.sub(r"\s{2,}", " ", line)
         cleaned_lines.append(line)
 
     return "\n".join(cleaned_lines)
@@ -83,7 +95,6 @@ def fetch_wolne_lektury(target_bytes: int, wl_cfg: dict, clean_cfg: dict) -> lis
 
     print(f"1/2 Pobieranie książek z Wolnych Lektur (cel: {target_bytes / (1024*1024):.1f} MB)...")
 
-    # Automatyczne uzupełnienie ścieżki /api/books/, jeśli w YAML podano samą domenę główną
     api_url = wl_cfg["api_url"].strip().rstrip("/")
     if api_url.endswith("wolnelektury.pl"):
         api_url += "/api/books"
@@ -191,9 +202,10 @@ def fetch_wikipedia_pl(target_bytes: int, wiki_cfg: dict, clean_cfg: dict) -> li
         if len(text) < min_article_chars:
             continue
 
-        for end_sec in ["\nZobacz też\n", "\nPrzypisy\n", "\nBibliografia\n", "\nLinki zewnętrzne\n"]:
+        # Odcięcie sekcji końcowych artykułów Wikipedii przez partition
+        for end_sec in ("\nZobacz też\n", "\nPrzypisy\n", "\nBibliografia\n", "\nLinki zewnętrzne\n"):
             if end_sec in text:
-                text = text.split(end_sec)[0]
+                text, _, _ = text.partition(end_sec)
 
         cleaned = clean_text(text, clean_cfg)
         if len(cleaned) < 500:
@@ -242,7 +254,6 @@ def main():
     wl_ratio = max(0.0, min(1.0, float(out_cfg["wolne_lektury_ratio"])))
     seed = int(out_cfg.get("random_seed", 42))
 
-    # Zawsze zapisuj w katalogu skryptu (chyba że podano ścieżkę z katalogiem)
     if os.path.dirname(filename):
         output_path = filename
     else:

@@ -59,14 +59,20 @@ model:
 
   # [ZALEŻNA] Maksymalna długość kontekstu (w tokenach), jaką model obsługuje naraz.
   # Reguła: Musi być większa lub równa wartości 'block_size' w sekcji 'dataset'.
-  max_position_embeddings: 256
+  # model3:
+  #max_position_embeddings: 256
+  # model4:
+  max_position_embeddings: 512
 
 dataset:
   # [ZALEŻNA] Długość pojedynczego bloku tekstu (w tokenach), na którym uczy się model.
   # Reguła 1: Nie może przekraczać 'max_position_embeddings' (najlepiej, gdy są równe).
   # Reguła 2: Cały plik treningowy po tokenizacji musi mieć więcej tokenów niż 'block_size',
   # w przeciwnym razie skrypt odrzuci niepełny blok i zbiór treningowy będzie pusty.
-  block_size: 256
+  # model3:
+  #block_size: 256
+  # model4:
+  block_size: 512
 
   # [EDYTOWALNA] Liczba wątków procesora (CPU) używanych równolegle do przygotowania danych.
   # Wskazówka: Ustaw zgodnie z liczbą rdzeni/wątków swojego procesora (np. 4 lub 8).

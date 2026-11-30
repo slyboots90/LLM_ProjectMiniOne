@@ -21,3 +21,9 @@ daneDoNauki/**/*.jsonl
 
 # Zewnętrzne repozytorium narzędziowe
 llama.cpp/
+
+# Pliki robocze i logi autonomicznego agenta
+agent/agent_state.json
+agent/agent.log
+agent/tmp_*/
+Modelfile-chat-auto
